@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (unreleased)
+## 0.3.0 (2026-12-24)
 
 - **Nothing is copied until you agree.** After installing, a page says what is stored and where, and syncing begins when
   you press *Start syncing*. If you already use 0.2.0, syncing carries on without asking.
