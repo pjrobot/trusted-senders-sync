@@ -1,0 +1,44 @@
+name: Release
+
+# Publishes a GitHub release when a version tag (v0.2.0, ...) arrives on the mirror. The tag is
+# pushed to Forgejo, and the mirror carries it here. The release holds the add-on and its checksum.
+# The tests that need real Thunderbirds don't run here: run `mise run test` before tagging.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the secret scan reads the whole history
+
+      - name: The tag matches the add-on's version and a dated changelog section
+        run: scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+
+      - name: Test how lists combine
+        run: node --test tests/merge.test.mjs
+
+      - name: Build
+        run: scripts/build.sh
+
+      - name: Scan the history for secrets
+        run: |
+          scripts/install-trufflehog.sh "$RUNNER_TEMP/bin"
+          "$RUNNER_TEMP/bin/trufflehog" git file://. --results=verified,unknown --fail --no-update
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          xpi="trusted-senders-${GITHUB_REF_NAME#v}.xpi"
+          sha256sum "$xpi" > "$xpi.sha256"
+          gh release create "$GITHUB_REF_NAME" "$xpi" "$xpi.sha256" \
+            --title "Trusted Senders Sync $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"

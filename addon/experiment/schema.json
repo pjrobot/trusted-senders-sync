@@ -1,0 +1,22 @@
+[
+  {
+    "namespace": "trustedSenders",
+    "functions": [
+      { "name": "list", "type": "function", "async": true, "description": "[{ email, at }], at being when it was trusted (ms).", "parameters": [] },
+      { "name": "refreshFolder", "type": "function", "async": true, "description": "Fetches the account's folder list, then the named top-level folder's messages if it exists.", "parameters": [{ "name": "accountId", "type": "string" }, { "name": "name", "type": "string" }] },
+      { "name": "add", "type": "function", "async": true, "parameters": [{ "name": "email", "type": "string" }] },
+      { "name": "remove", "type": "function", "async": true, "parameters": [{ "name": "email", "type": "string" }] }
+    ],
+    "events": [
+      {
+        "name": "onChanged",
+        "type": "function",
+        "description": "A sender was trusted or untrusted, here or in Thunderbird's own UI. email is null when the whole list was cleared.",
+        "parameters": [
+          { "name": "email", "choices": [{ "type": "string" }, { "type": "null" }] },
+          { "name": "trusted", "type": "boolean" }
+        ]
+      }
+    ]
+  }
+]

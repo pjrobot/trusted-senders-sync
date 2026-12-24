@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Trusted Senders Sync</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body { font: message-box; margin: 1em; max-width: 40em; }
+      select { font: inherit; margin-inline-start: 0.5em; }
+    </style>
+  </head>
+  <body>
+    <label>Keep the list in <select id="account"></select></label>
+    <p>Choose the same mailbox on every computer. Only IMAP accounts can hold the list.</p>
+    <p>
+      Changing this copies the list to the new mailbox. The old one keeps its folder, called
+      <q>Trusted senders sync</q>, until you delete it.
+    </p>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

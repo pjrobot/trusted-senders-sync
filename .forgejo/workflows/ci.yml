@@ -1,0 +1,34 @@
+name: CI
+
+# The merge logic's unit tests, a build, and a TruffleHog scan of the whole history. The tests
+# that drive real Thunderbirds need Thunderbird and Podman, so they run on a developer's
+# machine: `mise run test`.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: docker
+    timeout-minutes: 10
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@v7
+        with:
+          fetch-depth: 0 # the secret scan reads the whole history
+
+      - name: Test how lists combine
+        run: node --test tests/merge.test.mjs
+
+      - name: Build
+        run: scripts/build.sh
+
+      - name: Scan the history for secrets
+        run: |
+          scripts/install-trufflehog.sh "$RUNNER_TEMP/bin"
+          "$RUNNER_TEMP/bin/trufflehog" git file://. --results=verified,unknown --fail --no-update

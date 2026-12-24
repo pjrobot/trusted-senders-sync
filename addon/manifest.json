@@ -1,0 +1,46 @@
+{
+  "manifest_version": 2,
+  "name": "Trusted Senders Sync",
+  "version": "0.2.0",
+  "description": "Keeps the senders allowed to show remote images the same on every machine, through a folder in your mailbox.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "trusted-senders@peterramsay.dev",
+      "strict_min_version": "162.0"
+    }
+  },
+  "experiment_apis": {
+    "trustedSenders": {
+      "schema": "experiment/schema.json",
+      "parent": {
+        "scopes": [
+          "addon_parent"
+        ],
+        "paths": [
+          [
+            "trustedSenders"
+          ]
+        ],
+        "script": "experiment/api.js"
+      }
+    }
+  },
+  "permissions": [
+    "accountsRead",
+    "accountsFolders",
+    "messagesRead",
+    "messagesImport",
+    "messagesDelete",
+    "storage",
+    "alarms"
+  ],
+  "options_ui": {
+    "page": "options.html"
+  },
+  "background": {
+    "scripts": [
+      "background.js"
+    ],
+    "type": "module"
+  }
+}

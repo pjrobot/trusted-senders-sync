@@ -1,0 +1,5 @@
+[{ "namespace": "driver", "functions": [
+  { "name": "nativeSet", "type": "function", "async": true, "parameters": [{ "name": "email", "type": "string" }, { "name": "trusted", "type": "boolean" }] },
+  { "name": "setPassword", "type": "function", "async": true, "parameters": [{ "name": "password", "type": "string" }] },
+  { "name": "quit", "type": "function", "async": true, "parameters": [] }
+] }]

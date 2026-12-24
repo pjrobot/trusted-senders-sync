@@ -1,0 +1,31 @@
+[tasks."test:merge"]
+description = "Unit tests of how lists combine"
+run = "node --test tests/merge.test.mjs"
+
+[tasks."test:images"]
+description = "Images load only for trusted senders (real Thunderbird)"
+run = "python3 tests/test_images.py"
+
+[tasks."test:sync-two"]
+description = "Machines sharing a mailbox (real Thunderbirds, Dovecot in Podman)"
+run = "python3 tests/test_sync.py Sync.test_two_machines"
+
+[tasks."test:sync-first"]
+description = "First run on a machine that already trusts senders (same setup)"
+run = "python3 tests/test_sync.py Sync.test_first_run_with_senders_already_trusted"
+
+[tasks."test:sync-retry"]
+description = "A save that fails is tried again within seconds (same setup)"
+run = "python3 tests/test_sync.py Sync.test_a_failed_save_is_retried_before_the_next_poll"
+
+[tasks."test:sync-account"]
+description = "The list goes to the account chosen on the options page (same setup)"
+run = "python3 tests/test_sync.py Sync.test_the_list_goes_to_the_chosen_account"
+
+[tasks.test]
+description = "Everything, in parallel, on throwaway profiles and a throwaway mailbox"
+depends = ["test:*"]
+
+[tasks.build]
+description = "Build dist/trusted-senders-<version>.xpi, to install in Thunderbird"
+run = "scripts/build.sh"
