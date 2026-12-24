@@ -22,11 +22,11 @@ mailbox instead, so every Thunderbird signed in to it shares one list.
 
 Early, and not yet widely used.
 
-| | |
-| --- | --- |
-| **Thunderbird** | 162 or later. Run on 162 only. |
-| **System** | Run on Linux and Windows 11. macOS should work but is untested. |
-| **Mail account** | IMAP. Used with Gmail, and tested with Dovecot. Other providers are untested. |
+| | Should work with | Tested with |
+| --- | --- | --- |
+| **Thunderbird** | 162 or later | 162 |
+| **System** | Linux, Windows, macOS | Linux, Windows 11 |
+| **Mail account** | Any IMAP account | Gmail, Dovecot |
 
 ## Before you install it
 
