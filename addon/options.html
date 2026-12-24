@@ -5,17 +5,40 @@
     <title>Trusted Senders Sync</title>
     <style>
       :root { color-scheme: light dark; }
-      body { font: message-box; margin: 1em; max-width: 40em; }
-      select { font: inherit; margin-inline-start: 0.5em; }
+      body { font: message-box; line-height: 1.5; margin: 1.5em; max-width: 42em; }
+      select, button { font: inherit; }
+      select { margin-inline-start: 0.5em; }
+      button { padding: 0.4em 1em; }
     </style>
   </head>
   <body>
-    <label>Keep the list in <select id="account"></select></label>
-    <p>Choose the same mailbox on every computer. Only IMAP accounts can hold the list.</p>
+    <h1>Trusted Senders Sync</h1>
     <p>
-      Changing this copies the list to the new mailbox. The old one keeps its folder, called
-      <q>Trusted senders sync</q>, until you delete it.
+      Shares the senders you allow to show remote images between your computers, by keeping the list in your own
+      mailbox.
     </p>
+    <p>
+      <strong>What it stores there:</strong> the email address of each sender you allow, or later remove, and when. It
+      goes to your mail server and nowhere else. Anyone who can read your mailbox can read it.
+    </p>
+    <p><label>Keep the list in <select id="account"></select></label></p>
+    <p>Choose the same mailbox on every computer. Only IMAP accounts can hold the list.</p>
+    <p id="no-account" hidden>There is no IMAP account here yet. Add one, then come back to this page.</p>
+    <p id="not-started" hidden>
+      <button id="start">Start syncing</button><br>
+      Nothing is copied until you press this. You can find this page again in <em>Add-ons and Themes</em>, under this
+      add-on's options.
+    </p>
+    <div id="started" hidden>
+      <p>
+        <strong>Syncing is on.</strong> Allow remote content for a sender as you normally would, and your other computers
+        pick it up within about five minutes.
+      </p>
+      <p>
+        The list is in a folder called <code>x-trusted-senders-sync</code>. Leave it there. If you choose another
+        mailbox, the list is copied to it, and the old folder stays until you delete it.
+      </p>
+    </div>
     <script type="module" src="options.js"></script>
   </body>
 </html>

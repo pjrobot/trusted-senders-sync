@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Trusted Senders Sync",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Keeps the senders allowed to show remote images the same on every machine, through a folder in your mailbox.",
   "browser_specific_settings": {
     "gecko": {

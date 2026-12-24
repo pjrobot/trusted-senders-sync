@@ -4,7 +4,9 @@
 // sync folds into one.
 import { merge, parse, reconcile, record, serialize, trustedIn } from "./merge.js";
 
-const FOLDER = "Trusted senders sync";
+// Looks machine-made so that people leave it alone, and x sorts it out of the way.
+const FOLDER = "x-trusted-senders-sync";
+const OLD_FOLDER = "Trusted senders sync"; // 0.2.0
 const SUBJECT = "Trusted senders (kept by the Trusted Senders Sync add-on)";
 const POLL_MINUTES = 5;
 const SETTLE_MS = 2000;
@@ -13,6 +15,7 @@ const RETRY_SECONDS = [5, 15, 60]; // then the next poll
 
 const { trustedSenders } = messenger;
 let list = {};
+let started = false; // nothing is read or written until the person has agreed on the options page
 const read = new Map(); // Message-ID -> its list: messages never change, so read each once
 
 // One thing at a time: a change made during a sync is handled after it.
@@ -44,8 +47,8 @@ async function imapAccount() {
   return (await messenger.accounts.list()).find((a) => a.type === "imap");
 }
 
-async function findFolder(account) {
-  return (await messenger.folders.getSubFolders(account.rootFolder.id, false)).find((f) => f.name === FOLDER);
+async function findFolder(account, name = FOLDER) {
+  return (await messenger.folders.getSubFolders(account.rootFolder.id, false)).find((f) => f.name === name);
 }
 
 async function readLists(folder) {
@@ -59,7 +62,7 @@ async function readLists(folder) {
           read.set(headerMessageId, parse(raw.slice(raw.search(/\r?\n\r?\n/))));
         } catch (e) {
           // Not ours, or from a newer version of the add-on: leave it alone.
-          console.warn(`Trusted Senders Sync: skipping a message in "${FOLDER}": ${e.message}`);
+          console.warn(`Trusted Senders Sync: skipping a message in "${folder.name}": ${e.message}`);
           read.set(headerMessageId, null);
         }
       }
@@ -87,19 +90,32 @@ async function writeList(folder, text) {
 }
 
 async function sync() {
-  if (!navigator.onLine) return;
+  if (!started || !navigator.onLine) return;
   const account = await imapAccount();
   if (!account) return;
   await limited(trustedSenders.refreshFolder(account.id, FOLDER));
   let folder = await findFolder(account);
+  const oldFolder = await findFolder(account, OLD_FOLDER);
+  if (oldFolder && !folder) {
+    await limited(messenger.folders.rename(oldFolder.id, FOLDER));
+    await limited(trustedSenders.refreshFolder(account.id, FOLDER));
+    folder = await findFolder(account);
+  }
   if (!folder) {
     if (!Object.keys(list).length) return;
     folder = await limited(messenger.folders.create(account.rootFolder.id, FOLDER));
   }
 
   const messages = await readLists(folder);
+  // Both exist when a computer still on 0.2.0 has made the old one again. Take what it holds but
+  // leave it there: that computer would only write it again, on every sync.
+  let leftovers = [];
+  if (await findFolder(account, OLD_FOLDER)) {
+    await limited(trustedSenders.refreshFolder(account.id, OLD_FOLDER));
+    leftovers = await readLists(oldFolder);
+  }
   const before = list;
-  const merged = merge(list, ...messages.map((m) => m.list));
+  const merged = merge(list, ...[...messages, ...leftovers].map((m) => m.list));
   await save(merged);
   // Only what this sync changed, so a click made meanwhile isn't undone.
   for (const [email, { trusted }] of Object.entries(merged)) {
@@ -137,6 +153,7 @@ async function syncOrRetry() {
 let settling;
 trustedSenders.onChanged.addListener((email, trusted) => {
   enqueue(async () => {
+    if (!started) return;
     if (email === null) {
       await restore(); // the whole list was wiped at once
       return;
@@ -154,14 +171,30 @@ async function restore() {
   for (const email of trustedIn(list)) if (!present.has(email)) await trustedSenders.add(email);
 }
 
+async function start() {
+  if (started) return;
+  const stored = await messenger.storage.local.get({ list: {} });
+  started = true;
+  await messenger.storage.local.set({ started });
+  await save(reconcile(stored.list, await trustedSenders.list(), Date.now()));
+  await restore();
+}
+
 messenger.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && changes.account) enqueue(syncOrRetry);
+  if (area !== "local") return;
+  if (changes.started?.newValue) enqueue(start);
+  if (changes.started?.newValue || changes.account) enqueue(syncOrRetry);
 });
 messenger.alarms.onAlarm.addListener(() => enqueue(syncOrRetry));
 messenger.alarms.create("sync", { periodInMinutes: POLL_MINUTES });
 enqueue(async () => {
-  const stored = await messenger.storage.local.get({ list: {} });
-  await save(reconcile(stored.list, await trustedSenders.list(), Date.now()));
-  await restore();
+  const stored = await messenger.storage.local.get({ list: {}, started: false, welcomed: false });
+  // 0.2.0 had no start button, but a list in storage means it was already syncing.
+  if (stored.started || Object.keys(stored.list).length) {
+    await start();
+  } else if (!stored.welcomed) {
+    await messenger.tabs.create({ url: "/options.html" });
+    await messenger.storage.local.set({ welcomed: true });
+  }
 });
 enqueue(syncOrRetry);

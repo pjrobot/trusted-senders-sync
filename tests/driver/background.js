@@ -1,21 +1,40 @@
 // Test only: signs in, starts the real background script, then does what the harness asks.
-import { FAILING_SAVES, NAME, PASSWORD, URL_BASE } from "./config.js";
+import { FAILING_SAVES, NAME, PASSWORD, PRESS_START, URL_BASE } from "./config.js";
 
 const { driver, trustedSenders } = messenger;
 const messages = new Map();
 let saves = 0;
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// The add-on's own page, once it is open in a tab and filled in.
+async function page(tries = 100) {
+  for (; tries; tries--, await wait(100)) {
+    const view = messenger.extension.getViews({ type: "tab" }).find((v) => v.document.body?.dataset.ready);
+    if (view) return view.document;
+  }
+  return null;
+}
+const isShown = (element) => !element.closest("[hidden]");
 const actions = {
+  // The page the add-on opened by itself: what it shows, then the start button if asked.
+  async welcome({ press, tries }) {
+    const shown = await page(tries);
+    if (!shown) return null;
+    const button = shown.getElementById("start");
+    const before = isShown(button);
+    if (press && before) button.click();
+    await wait(300);
+    const after = isShown(shown.getElementById("started"));
+    if (press) await messenger.tabs.remove((await shown.defaultView.messenger.tabs.getCurrent()).id);
+    return { offered: before, started: after };
+  },
+  // Leaves storage as 0.2.0 would: a list, and no record of the start button.
+  asOldVersion: async () => messenger.storage.local.remove(["started", "welcomed"]),
   list: async () => (await trustedSenders.list()).map((s) => s.email).sort(),
   set: async ({ email, trusted }) => driver.nativeSet(email, trusted),
   // What a person does on the add-on's options page. Returns the choices it offers.
   async options({ choose }) {
     const { id } = await messenger.tabs.create({ url: "/options.html" });
-    let select;
-    while (!select?.value && !select?.options.length) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      select = messenger.extension.getViews({ type: "tab" })[0]?.document.getElementById("account");
-    }
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    const select = (await page()).getElementById("account");
     const offered = [...select.options].map((o) => o.text);
     const before = select.selectedOptions[0].text;
     if (choose) {
@@ -51,7 +70,9 @@ messenger.messages.import = async (...args) => {
   if (saves++ < FAILING_SAVES) throw new Error("refused by the test");
   return realImport(...args);
 };
+const { started } = await messenger.storage.local.get({ started: false });
 await import("../background.js");
+if (PRESS_START && !started) await actions.welcome({ press: true });
 let result = null;
 while (true) {
   const response = await fetch(`${URL_BASE}/next/${NAME}`, { method: "POST", body: JSON.stringify(result) });

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+- **Nothing is copied until you agree.** After installing, a page says what is stored and where, and syncing begins when
+  you press *Start syncing*. If you already use 0.2.0, syncing carries on without asking.
+- **The folder is now called `x-trusted-senders-sync`**, so it looks like something to leave alone. The old one is renamed.
+  Update all your computers together: one still on 0.2.0 makes the old folder again and doesn't see new changes.
+
 ## 0.2.0 (2026-12-24)
 
 The first public version.

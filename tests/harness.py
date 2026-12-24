@@ -21,6 +21,7 @@ DOVECOT = "docker.io/dovecot/dovecot@sha256:9d18926dae1304cc7daff288c62bb85dbb43
 USER, PASSWORD = "me@example.org", "test-only"
 OTHER_USER = "other@example.org"  # Dovecot takes any name with that password
 POLL_SECONDS = 3
+OLD_FOLDER = "Trusted senders sync"
 PREFS = {
     "extensions.autoDisableScopes": 0,
     "mail.provider.suppress_dialog_on_startup": True,
@@ -67,7 +68,7 @@ class Mailbox:
         imap.login(user, PASSWORD)
         return imap
 
-    def messages(self, folder="Trusted senders sync", user=USER):
+    def messages(self, folder="x-trusted-senders-sync", user=USER):
         """[(flags, text)] of the messages not marked deleted."""
         with self.connect(user) as imap:
             if imap.select(f'"{folder}"', readonly=True)[0] != "OK":
@@ -83,9 +84,11 @@ class Mailbox:
 class Thunderbirds:
     """The local server the driver add-ons ask for work, and the homes they run in."""
 
-    def __init__(self, mailbox=None, poll_seconds=POLL_SECONDS, failing_saves=0, second_account=False):
+    def __init__(self, mailbox=None, poll_seconds=POLL_SECONDS, failing_saves=0, second_account=False, press_start=True,
+                 old_version=False):
         self.mailbox, self.poll_seconds, self.failing_saves = mailbox, poll_seconds, failing_saves
-        self.second_account = second_account
+        self.second_account, self.press_start = second_account, press_start
+        self.old_version = old_version
         self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.images, self.running, self.queues = [], {}, {}
         outer = self
@@ -183,10 +186,15 @@ class Thunderbirds:
             "parent": {"scopes": ["addon_parent"], "paths": [["driver"]], "script": "driver/api.js"},
         }
         config = {"NAME": name, "PASSWORD": PASSWORD, "URL_BASE": f"http://127.0.0.1:{self.http.server_port}",
-                  "FAILING_SAVES": self.failing_saves}
+                  "FAILING_SAVES": self.failing_saves, "PRESS_START": self.press_start and bool(self.mailbox)}
         background, polls = re.subn(r"POLL_MINUTES = \d+;", f"POLL_MINUTES = {self.poll_seconds / 60};",
                                     (ADDON / "background.js").read_text())
         assert polls == 1
+        if self.old_version:  # keeps its list where 0.2.0 did
+            manifest["version"] = "0.2.0"
+            background, names = re.subn(r'\bFOLDER = ".*?";', f'FOLDER = "{OLD_FOLDER}";', background, count=1)
+            background, olds = re.subn(r'\bOLD_FOLDER = ".*?";', 'OLD_FOLDER = "-";', background)
+            assert names == olds == 1
         with zipfile.ZipFile(folder / f"{manifest['browser_specific_settings']['gecko']['id']}.xpi", "w") as xpi:
             xpi.writestr("manifest.json", json.dumps(manifest))
             xpi.writestr("background.js", background)
@@ -196,6 +204,14 @@ class Thunderbirds:
                     xpi.write(path, path.relative_to(ADDON))
             for path in DRIVER.iterdir():
                 xpi.write(path, f"driver/{path.name}")
+
+    def update(self, *names):
+        """Quits them and swaps 0.2.0 for the add-on as it is, with only what 0.2.0 kept in storage."""
+        self.old_version = self.press_start = False
+        for name in names:
+            self.tell(name, "asOldVersion")
+            self.quit(name)
+            self._build(name, self.profile(name) / "extensions")
 
     def _answer(self, name, timeout=20):
         try:

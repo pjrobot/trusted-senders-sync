@@ -22,6 +22,14 @@ run = "python3 tests/test_sync.py Sync.test_a_failed_save_is_retried_before_the_
 description = "The list goes to the account chosen on the options page (same setup)"
 run = "python3 tests/test_sync.py Sync.test_the_list_goes_to_the_chosen_account"
 
+[tasks."test:sync-start"]
+description = "Nothing is stored until the start button is pressed (same setup)"
+run = "python3 tests/test_sync.py Sync.test_nothing_is_stored_until_start_is_pressed"
+
+[tasks."test:sync-upgrade"]
+description = "0.2.0's folder and settings carry over (same setup)"
+run = "python3 tests/test_sync.py Sync.test_moving_on_from_version_0_2_0"
+
 [tasks.test]
 description = "Everything, in parallel, on throwaway profiles and a throwaway mailbox"
 depends = ["test:*"]

@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """The add-on in several real Thunderbirds sharing one mailbox."""
+import re
+import time
 import unittest
 
-from harness import OTHER_USER, USER, Mailbox, Thunderbirds, missing, wait_until
+from harness import OLD_FOLDER, OTHER_USER, POLL_SECONDS, USER, Mailbox, Thunderbirds, missing, wait_until
 
 
 def at(name):
@@ -66,7 +68,7 @@ class Sync(unittest.TestCase):
 
         # A message that isn't a list is left alone.
         with self.mailbox.connect() as imap:
-            imap.append('"Trusted senders sync"', "(\\Seen)", None, b"Subject: hi\r\nMessage-ID: <x@y>\r\n\r\nnot a list\r\n")
+            imap.append('"x-trusted-senders-sync"', "(\\Seen)", None, b"Subject: hi\r\nMessage-ID: <x@y>\r\n\r\nnot a list\r\n")
 
         # A reinstall starts empty and gets everything.
         birds.start("c")
@@ -125,6 +127,59 @@ class Sync(unittest.TestCase):
         birds.quit("a")
         birds.start("a")
         self.assertEqual(birds.tell("a", "options", choose=None)["before"], OTHER_USER)
+
+    def test_nothing_is_stored_until_start_is_pressed(self):
+        birds = Thunderbirds(self.mailbox, press_start=False)
+        self.addCleanup(birds.close)
+        birds.start("a")
+        birds.trust("a", at("a1"))
+        self.assertEqual(birds.tell("a", "welcome", press=False), {"offered": True, "started": False})
+        time.sleep(2 * POLL_SECONDS + 1)
+        self.assertNotIn("trusted", self.folders().lower())
+        # Pressing it sends what was already trusted, and it stays on after a restart.
+        self.assertEqual(birds.tell("a", "welcome", press=True), {"offered": True, "started": True})
+        self.assertOneMessage()
+        birds.quit("a")
+        birds.start("a")
+        self.assertIsNone(birds.tell("a", "welcome", press=False, tries=20))
+        birds.trust("a", at("a2"))
+        self.assertTrue(wait_until(lambda: any(at("a2") in m[1] for m in self.mailbox.messages())))
+
+    def test_moving_on_from_version_0_2_0(self):
+        birds = Thunderbirds(self.mailbox, old_version=True)
+        self.addCleanup(birds.close)
+        self.birds = birds
+        birds.start("a", "b")
+        birds.trust("a", at("a1"))
+        self.assertAll("ab", {at("a1")})
+        self.assertEqual(len(self.mailbox.messages(OLD_FOLDER)), 1)
+        birds.update("a", "b")
+
+        # No start button for someone already syncing, and the folder is renamed, not copied.
+        birds.start("a")
+        self.assertOneMessage()
+        self.assertNotIn(OLD_FOLDER, self.folders())
+        self.assertIsNone(birds.tell("a", "welcome", press=False, tries=10))
+
+        # The other computer still remembers the old folder, which has gone.
+        birds.start("b")
+        birds.trust("b", at("b1"))
+        self.assertAll("ab", {at("a1"), at("b1")})
+
+        # A computer still on 0.2.0 makes the old folder again: its senders arrive, its list stays.
+        text = self.mailbox.messages()[0][1].replace("b1@", "c1@")
+        text = re.sub(r"(?im)^message-id: [^\r\n]*", "Message-ID: <old@example.org>", text)
+        with self.mailbox.connect() as imap:
+            imap.create(f'"{OLD_FOLDER}"')
+            imap.subscribe(f'"{OLD_FOLDER}"')  # as Thunderbird does; it lists no others
+            imap.append(f'"{OLD_FOLDER}"', r"(\Seen)", None, text.encode())
+        self.assertAll("ab", {at("a1"), at("b1"), at("c1")})
+        self.assertOneMessage()
+        self.assertEqual(len(self.mailbox.messages(OLD_FOLDER)), 1)
+
+    def folders(self):
+        with self.mailbox.connect() as imap:
+            return b" ".join(imap.list()[1]).decode()
 
 
 if __name__ == "__main__":

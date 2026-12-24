@@ -36,8 +36,7 @@ Early, and not yet widely used.
 - **A Thunderbird update can break it**, for the same reason.
 - **It talks to nothing but your mail server.** There is no account, server or tracking of its own. The list sits in
   your mailbox as readable text, so anyone who can read your mail can read it.
-- **It uses your default account** if that is IMAP, otherwise the first IMAP account. You can choose another on its
-  options page (*Add-ons and Themes* → *Trusted Senders Sync* → *Options*). Pick the same mailbox on every computer.
+- **Nothing is copied until you press *Start syncing***, on the page it opens after you install it.
 
 ## Install
 
@@ -45,7 +44,15 @@ On each computer, download `trusted-senders-<version>.xpi` from the [latest rele
 and choose *Save Link As*, or Firefox tries to install it itself. Then, in Thunderbird: *Add-ons and Themes* → the gear →
 *Install Add-on From File*, and choose that file. It doesn't update itself, so install new releases the same way.
 
-A folder called *Trusted senders sync* appears in your mailbox. Leave it there.
+A page opens. Choose the mailbox that will hold the list, the same one on every computer, and press *Start syncing*.
+The default is your default account if that is IMAP, otherwise the first IMAP account. To change it later, or if you
+closed the page: *Add-ons and Themes* → *Trusted Senders Sync* → *Options*.
+
+A folder called `x-trusted-senders-sync` appears in that mailbox. Leave it there.
+
+**Coming from 0.2.0:** syncing carries on without asking, and the first computer you update renames the old *Trusted
+senders sync* folder. Update the others soon after: one still on 0.2.0 makes the old folder again and doesn't see new
+changes. Once all of them are updated, delete the old folder if it is there.
 
 To keep a way back, close Thunderbird first and copy `permissions.sqlite` from your profile folder.
 
