@@ -1,10 +1,31 @@
 // The shared list and how copies of it combine. No Thunderbird calls here (tests/merge.test.mjs).
 //
-// A list maps each address, exactly as Thunderbird stores it, to { trusted, at }: the last
-// change made to it and when (ms). Untrusted addresses stay in, or another machine's older
-// "trusted" would bring them back.
+// A list maps each address, in its canonical form, to { trusted, at }: the last change made to it
+// and when (ms). Untrusted addresses stay in, or another machine's older "trusted" would bring
+// them back. "@example.org" stands for every sender at that domain (Thunderbird 163 and later).
 
 export const VERSION = 1;
+
+/**
+ * The form Thunderbird 163 and later stores: the domain in lower-case ASCII, the part before the
+ * @ as written. Earlier versions keep the domain as written, escaped if it isn't ASCII.
+ */
+export function canonical(email) {
+  const at = email.lastIndexOf("@") + 1;
+  let domain = email.slice(at);
+  try {
+    domain = decodeURIComponent(domain);
+    if (/[^\x00-\x7f]/.test(domain)) domain = new URL(`http://${domain}`).hostname;
+  } catch {
+    // Not a domain that can be converted: Thunderbird leaves those alone too.
+  }
+  return email.slice(0, at) + domain.toLowerCase();
+}
+
+/** The list with every address in its canonical form; the newer of two that become the same wins. */
+export function tidy(list) {
+  return merge(...Object.entries(list).map(([email, entry]) => ({ [canonical(email)]: entry })));
+}
 
 /** The newer change to each address wins; at the same instant, untrusting does. */
 export function merge(...lists) {
@@ -58,15 +79,15 @@ export function serialize(list) {
   return `{"version": ${VERSION}, "senders": {\n${lines.join(",\n")}\n}}`;
 }
 
-/** Throws on anything that isn't a list this version understands. */
+/** The list in a message, tidied. Throws on anything that isn't a list this version understands. */
 export function parse(text) {
   const { version, senders } = JSON.parse(text);
   if (version !== VERSION) throw new Error(`unsupported version ${version}`);
   if (senders === null || typeof senders !== "object" || Array.isArray(senders)) throw new Error("no senders");
   for (const [email, entry] of Object.entries(senders)) {
-    if (!/^[^\s@]+@[^\s@]+$/.test(email) || typeof entry?.trusted !== "boolean" || !Number.isSafeInteger(entry.at)) {
+    if (!/^[^\s@]*@[^\s@]+$/.test(email) || typeof entry?.trusted !== "boolean" || !Number.isSafeInteger(entry.at)) {
       throw new Error("bad entry");
     }
   }
-  return senders;
+  return tidy(senders);
 }

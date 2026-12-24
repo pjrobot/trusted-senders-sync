@@ -2,7 +2,7 @@
 // The shared list is one message in FOLDER. Every sync merges whatever is there with this
 // machine's list, so two machines writing at once only leaves two messages, which the next
 // sync folds into one.
-import { merge, parse, reconcile, record, serialize, trustedIn } from "./merge.js";
+import { canonical, merge, parse, reconcile, record, serialize, tidy, trustedIn } from "./merge.js";
 
 // Looks machine-made so that people leave it alone, and x sorts it out of the way.
 const FOLDER = "x-trusted-senders-sync";
@@ -31,6 +31,17 @@ function limited(promise) {
     timer = setTimeout(() => reject(new Error("the mail server took too long")), TIMEOUT_MS);
   });
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
+async function trustedNow() {
+  return (await trustedSenders.list()).map(({ email, at }) => ({ email: canonical(email), at }));
+}
+
+async function untrust(email) {
+  // Thunderbird 162 can hold the same address with its domain written several ways.
+  for (const stored of await trustedSenders.list()) {
+    if (canonical(stored.email) === email) await trustedSenders.remove(stored.email);
+  }
 }
 
 async function save(next) {
@@ -119,7 +130,7 @@ async function sync() {
   await save(merged);
   // Only what this sync changed, so a click made meanwhile isn't undone.
   for (const [email, { trusted }] of Object.entries(merged)) {
-    if (trusted !== Boolean(before[email]?.trusted)) await trustedSenders[trusted ? "add" : "remove"](email);
+    if (trusted !== Boolean(before[email]?.trusted)) await (trusted ? trustedSenders.add(email) : untrust(email));
   }
 
   // Every message read is now contained in `merged`. Keep one that already says all of it (the
@@ -151,13 +162,17 @@ async function syncOrRetry() {
 }
 
 let settling;
-trustedSenders.onChanged.addListener((email, trusted) => {
+trustedSenders.onChanged.addListener((changed) => {
   enqueue(async () => {
     if (!started) return;
-    if (email === null) {
+    if (changed === null) {
       await restore(); // the whole list was wiped at once
       return;
     }
+    // What holds now, not what the event says: when Thunderbird 163 tidies an address it adds the
+    // new form and then removes the old one, which isn't someone untrusting the sender.
+    const email = canonical(changed);
+    const trusted = (await trustedNow()).some((s) => s.email === email);
     const next = record(list, email, trusted, Date.now());
     if (next === list) return; // our own change coming back
     await save(next);
@@ -167,7 +182,7 @@ trustedSenders.onChanged.addListener((email, trusted) => {
 });
 
 async function restore() {
-  const present = new Set((await trustedSenders.list()).map((s) => s.email));
+  const present = new Set((await trustedNow()).map((s) => s.email));
   for (const email of trustedIn(list)) if (!present.has(email)) await trustedSenders.add(email);
 }
 
@@ -176,7 +191,7 @@ async function start() {
   const stored = await messenger.storage.local.get({ list: {} });
   started = true;
   await messenger.storage.local.set({ started });
-  await save(reconcile(stored.list, await trustedSenders.list(), Date.now()));
+  await save(reconcile(tidy(stored.list), await trustedNow(), Date.now()));
   await restore();
 }
 

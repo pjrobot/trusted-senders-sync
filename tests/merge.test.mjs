@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { merge, parse, reconcile, record, serialize, trustedIn } from "../addon/merge.js";
+import { canonical, merge, parse, reconcile, record, serialize, tidy, trustedIn } from "../addon/merge.js";
 
 const on = (at) => ({ trusted: true, at });
 const off = (at) => ({ trusted: false, at });
@@ -35,11 +35,27 @@ test("a list that vanished whole is a loss, not a removal", () => {
   assert.equal(reconcile(list, [], 9), list);
 });
 
+test("an address is kept as Thunderbird 163 stores it, however an earlier version wrote it", () => {
+  assert.equal(canonical("Some.One@Example.ORG"), "Some.One@example.org");
+  assert.equal(canonical("@Example.ORG"), "@example.org");
+  assert.equal(canonical("x@bücher.example"), "x@xn--bcher-kva.example");
+  assert.equal(canonical("x@b%C3%BCcher.example"), "x@xn--bcher-kva.example");
+  assert.equal(canonical("50%off@e.org"), "50%off@e.org");
+  assert.equal(canonical("x@100%.example"), "x@100%.example");
+});
+
+test("two ways of writing an address become one, and the newer wins", () => {
+  const list = { "x@E.org": on(1), "x@e.org": off(2), "y@E.ORG": on(3) };
+  assert.deepEqual(tidy(list), { "x@e.org": off(2), "y@e.org": on(3) });
+  // An older add-on's message that says the same thing is kept, not rewritten back and forth.
+  assert.equal(serialize(parse(serialize(list))), serialize(tidy(list)));
+});
+
 test("the message survives a round trip, keeps case, and is plain ASCII", () => {
-  const list = { "Mixed.Case@E.org": on(1), "mixed.case@e.org": off(2), "jürgen@e.org": on(3) };
+  const list = { "Mixed.Case@e.org": on(1), "mixed.case@e.org": off(2), "jürgen@e.org": on(3), "@e.org": on(4) };
   assert.deepEqual(parse(serialize(list)), list);
   assert.match(serialize(list), /^[\x20-\x7e\n]*$/);
-  assert.deepEqual(trustedIn(list), ["Mixed.Case@E.org", "jürgen@e.org"]);
+  assert.deepEqual(trustedIn(list), ["@e.org", "Mixed.Case@e.org", "jürgen@e.org"]);
 });
 
 test("anything else is refused", () => {

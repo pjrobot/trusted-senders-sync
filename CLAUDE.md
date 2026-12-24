@@ -10,8 +10,13 @@ Read README.md first. This file is for anyone, person or agent, changing the add
   build only, and `tests/harness.py` runs it.
 - **Trusted senders are `image` permissions** on `chrome://messenger/content/email=<address>`. No standard WebExtension
   API reaches them, hence the Experiment, which a Thunderbird upgrade can break.
-- **Addresses are case-sensitive.** Thunderbird matches the sender exactly as written, so don't lower-case them.
+- **Addresses are case-sensitive before the `@` only.** Since 163 Thunderbird stores the domain in lower-case ASCII, and
+  `canonical()` in `merge.js` does the same for lists from any version. Don't lower-case the rest.
 - **Write the merged message before deleting the ones it replaces**, and only delete messages that were read and merged.
+- **`strict_max_version` is the newest Thunderbird the tests have passed on**, betas included, and Thunderbird turns
+  the add-on off past it. Raise it for each release, lately every two weeks, while that version is still in beta: put
+  the beta's folder first in `PATH`, run `mise run test`, then release. The add-on site requires the limit for
+  Experiments.
 - **A message that doesn't parse is left alone.** It may be from a newer version: bump `VERSION` in `merge.js` when the
   format changes, and an older add-on will ignore what it can't read.
 - **CI runs only the unit tests, the build and the secret scan.** Say in a PR that the full `mise run test` passed.

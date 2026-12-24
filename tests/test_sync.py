@@ -37,9 +37,9 @@ class Sync(unittest.TestCase):
         birds.start("a", "b")
 
         # Both write their first list at the same moment, before the folder exists.
-        birds.trust("a", at("a1"), "Mixed.Case@Example.org")
+        birds.trust("a", at("a1"), "Mixed.Case@example.org")
         birds.trust("b", at("b1"))
-        both = {at("a1"), "Mixed.Case@Example.org", at("b1")}
+        both = {at("a1"), "Mixed.Case@example.org", at("b1")}
         self.assertAll("ab", both)
         self.assertOneMessage()
 
@@ -144,6 +144,20 @@ class Sync(unittest.TestCase):
         self.assertIsNone(birds.tell("a", "welcome", press=False, tries=20))
         birds.trust("a", at("a2"))
         self.assertTrue(wait_until(lambda: any(at("a2") in m[1] for m in self.mailbox.messages())))
+
+    def test_capitals_and_whole_domains(self):
+        self.birds.start("a", "b")
+        self.birds.trust("a", "Some.One@Example.ORG", "@shop.example")
+        self.assertTrue(wait_until(lambda: self.birds.senders("b") == ["@shop.example", "Some.One@example.org"]),
+                        self.birds.senders("b"))
+        self.assertOneMessage()
+        sent = self.mailbox.messages()
+        time.sleep(2 * POLL_SECONDS + 1)
+        self.assertEqual(self.mailbox.messages(), sent)  # both agree, so neither writes it again
+        # Untrusted on b, it goes from a too, however a's Thunderbird stored it.
+        self.birds.trust("b", "Some.One@example.org", trusted=False)
+        self.assertTrue(wait_until(lambda: self.birds.senders("a") == ["@shop.example"]), self.birds.senders("a"))
+        self.assertOneMessage()
 
     def test_moving_on_from_version_0_2_0(self):
         birds = Thunderbirds(self.mailbox, old_version=True)

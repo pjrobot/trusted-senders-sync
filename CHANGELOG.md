@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1 (2026-12-24)
+
+- **Ready for Thunderbird 163**, which can trust a whole domain and ignores capitals after the `@`. Both sync. In 162 a
+  sender with capitals after the `@` may need allowing on each computer.
+- **Works with Thunderbird 162 and 163, and is turned off in later versions** until a release has been tested with them.
+  Thunderbird's add-on site requires this limit. Your list is kept while the add-on is off.
+
 ## 0.3.0 (2026-12-24)
 
 - **Nothing is copied until you agree.** After installing, a page says what is stored and where, and syncing begins when

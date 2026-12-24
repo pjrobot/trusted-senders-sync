@@ -180,6 +180,8 @@ class Thunderbirds:
         """The add-on as it is, plus the driver, polling faster than the real one."""
         manifest = json.loads((ADDON / "manifest.json").read_text())
         manifest["permissions"].append("http://127.0.0.1/*")
+        # Newer than any release, or a policy on this machine that installs the add-on would replace it.
+        manifest["version"] = "999.0" if self.old_version else "999.1"
         manifest["background"]["scripts"] = ["driver/background.js"]
         manifest["experiment_apis"]["driver"] = {
             "schema": "driver/schema.json",
@@ -191,7 +193,6 @@ class Thunderbirds:
                                     (ADDON / "background.js").read_text())
         assert polls == 1
         if self.old_version:  # keeps its list where 0.2.0 did
-            manifest["version"] = "0.2.0"
             background, names = re.subn(r'\bFOLDER = ".*?";', f'FOLDER = "{OLD_FOLDER}";', background, count=1)
             background, olds = re.subn(r'\bOLD_FOLDER = ".*?";', 'OLD_FOLDER = "-";', background)
             assert names == olds == 1
